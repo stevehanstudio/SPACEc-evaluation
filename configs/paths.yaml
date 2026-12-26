@@ -1,0 +1,86 @@
+# Read-only source paths for SPACEc evaluation.
+# Do not write outputs into these locations.
+
+evaluation_root: /home/steve/Projects/HeLab/SPACEc-evaluation
+bladderdive_root: /home/steve/Projects/HeLab/BladderDIVE
+spacec_root: /home/steve/Projects/Bioinformatics/SPACEc
+
+sample:
+  slide_id: SLIDE-045
+  sample_id: SLIDE-045_R0
+  pixel_size_um: 0.325
+  n_channels: 23
+  image_shape_cyx: [23, 64624, 73957]
+  dtype: uint16
+
+images:
+  celldive_zarr: /home/steve/Projects/HeLab/BladderDIVE/data/CellDIVE_SLIDE-045.zarr
+  he_registered_ome: /home/steve/Projects/HeLab/BladderDIVE/data/HE_celldive_resolution.ome.tif
+  he_registered_tif: /home/steve/Projects/HeLab/BladderDIVE/data/HE_celldive_resolution.tif
+  raw_aivia: /home/steve/Projects/HeLab/BladderDIVE/raw/CellDIVE_SLIDE-045_R0.aivia.tif
+  channel_tifs_dir: /home/steve/Projects/HeLab/BladderDIVE/input
+
+masks:
+  production_dapi_only_zarr: /home/steve/Projects/HeLab/BladderDIVE/output/cellpose_output/cellpose_masks_dapi_only_9tiles.zarr
+  production_dapi_only_tif: /home/steve/Projects/HeLab/BladderDIVE/output/cellpose_output/cellpose_masks_dapi_only_9tiles.tif
+  dapi_panck_zarr: /home/steve/Projects/HeLab/BladderDIVE/output/cellpose_output/cellpose_masks_dapi+panck_9tiles.zarr
+  dapi_panck_cd45_zarr: /home/steve/Projects/HeLab/BladderDIVE/output/cellpose_output/cellpose_masks_dapi+panck+cd45_9tiles.zarr
+  dapi_vim_zarr: /home/steve/Projects/HeLab/BladderDIVE/output/cellpose_output/cellpose_masks_dapi+vim_9tiles.zarr
+  bakeoff_masks_dir: /home/steve/Projects/HeLab/BladderDIVE/output/bakeoff_masks
+
+tables:
+  protein_matrix: /home/steve/Projects/HeLab/BladderDIVE/output/celldive_protein_matrix.h5ad
+  protein_matrix_continuous: /home/steve/Projects/HeLab/BladderDIVE/output/celldive_protein_matrix_continuous.h5ad
+  protein_matrix_celltypes: /home/steve/Projects/HeLab/BladderDIVE/output/celldive_protein_matrix_celltypes.h5ad
+  protein_matrix_celltypes_umap_leiden: /home/steve/Projects/HeLab/BladderDIVE/output/celldive_protein_matrix_celltypes_umap_leiden.h5ad
+  protein_matrix_qc: /home/steve/Projects/HeLab/BladderDIVE/output/celldive_protein_matrix_qc.h5ad
+  gating_thresholds: /home/steve/Projects/HeLab/BladderDIVE/output/gating_thresholds.csv
+  bakeoff_scores: /home/steve/Projects/HeLab/BladderDIVE/output/bakeoff_scores.csv
+  phenotyping_rules: /home/steve/Projects/HeLab/BladderDIVE/phenotyping/Cell Phenotyping Rules Used.csv
+  spillover_rules: /home/steve/Projects/HeLab/BladderDIVE/phenotyping/Spillover Rules Used.csv
+  qc_config: /home/steve/Projects/HeLab/BladderDIVE/qc_config.yaml
+  qc_summary: /home/steve/Projects/HeLab/BladderDIVE/qc/SLIDE-045/qc_summary.json
+
+validation_rois:
+  metadata: /home/steve/Projects/HeLab/BladderDIVE/output/validation_rois/rois.json
+  directory: /home/steve/Projects/HeLab/BladderDIVE/output/validation_rois
+  names: [lymphoid, vascular, invasive]
+  size_px: 4096
+
+channels:
+  - DAPI
+  - CD45
+  - CD3E
+  - Ki67
+  - CD8a
+  - VIM
+  - CD68
+  - HLADR
+  - CD31
+  - ACTA2
+  - CD20
+  - CD163
+  - CD44
+  - PANCK
+  - CD38
+  - CD11c
+  - PDGFRA
+  - COL1A1
+  - CD14
+  - EPCAM
+  - CD56
+  - CD45RO
+  - DAPI2
+
+failed_or_suspect_channels:
+  failed: [PDGFRA, EPCAM]
+  contaminated: [CD20]
+  suspect: [CD56]
+
+environment:
+  existing_conda_env: spacec
+  existing_spacec_version: "2.0.0"
+  existing_cellpose_version: "4.3"
+  existing_torch: "2.5.1"
+  existing_torch_cuda: false
+  local_spacec_git: v2.0.0-6-g495b1bc

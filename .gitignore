@@ -1,0 +1,44 @@
+# Private research data and large derived artifacts stay local.
+*.tif
+*.tiff
+*.svs
+*.ome.tif
+*.zarr/
+*.h5ad
+*.h5
+*.npy
+*.npz
+*.geojson
+*.parquet
+*.fcs
+
+raw/
+data/
+input/
+output/
+cache/
+tmp/
+temp/
+
+# Figures and reports may be regenerated; keep small summaries tracked if git is used later.
+figures/**
+!figures/.gitkeep
+results/**
+!results/.gitkeep
+benchmarks/**
+!benchmarks/.gitkeep
+logs/**
+!logs/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# Editor
+.DS_Store
+.vscode/
+.idea/
