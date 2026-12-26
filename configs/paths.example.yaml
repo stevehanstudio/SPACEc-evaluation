@@ -1,0 +1,37 @@
+# Copy to configs/paths.yaml and fill in local paths.
+# configs/paths.yaml is gitignored and must stay on the local machine.
+
+evaluation_root: /path/to/SPACEc-evaluation
+project_root: /path/to/spatial-proteomics-project
+spacec_root: /path/to/SPACEc
+
+sample:
+  slide_id: SLIDE-EXAMPLE
+  pixel_size_um: 0.325
+  n_channels: 23
+
+images:
+  multiplex_zarr: /path/to/project/data/slide.zarr
+  channel_tifs_dir: /path/to/project/input
+
+masks:
+  production_mask_zarr: /path/to/project/output/production_masks.zarr
+
+tables:
+  protein_matrix: /path/to/project/output/protein_matrix.h5ad
+
+validation_rois:
+  metadata: /path/to/project/output/validation_rois/rois.json
+  directory: /path/to/project/output/validation_rois
+  names: [roi_a, roi_b, roi_c]
+  size_px: 4096
+
+channels:
+  nuclear: DAPI
+  nuclear_late_round: DAPI2
+  membrane_examples: [PANCK, VIM, CD45RO]
+
+environment:
+  conda_env: spacec
+  spacec_version: "2.0.0"
+  cellpose_version: "4.3"

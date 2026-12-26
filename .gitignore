@@ -11,6 +11,11 @@
 *.geojson
 *.parquet
 *.fcs
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.svg
 
 raw/
 data/
@@ -20,15 +25,27 @@ cache/
 tmp/
 temp/
 
-# Figures and reports may be regenerated; keep small summaries tracked if git is used later.
+# Local path configuration and research inventories
+configs/paths.yaml
+configs/*_local.*
+configs/spacec_env_*.yml
+configs/spacec_env_*.txt
+inventory/
+reports/
 figures/**
-!figures/.gitkeep
 results/**
-!results/.gitkeep
 benchmarks/**
-!benchmarks/.gitkeep
 logs/**
+notebooks/*.ipynb
+
+# Keep directory placeholders
+!figures/.gitkeep
+!results/.gitkeep
+!benchmarks/.gitkeep
 !logs/.gitkeep
+!notebooks/.gitkeep
+!scripts/.gitkeep
+!docs/.gitkeep
 
 # Python
 __pycache__/
