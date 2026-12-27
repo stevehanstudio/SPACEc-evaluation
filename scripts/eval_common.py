@@ -506,6 +506,58 @@ def compare_masks(ref: np.ndarray, cand: np.ndarray, iou_thresh: float = 0.5) ->
     }
 
 
+def histogram_stats(hist: np.ndarray) -> dict:
+    """Exact intensity statistics from a uint16 histogram."""
+    hist = np.asarray(hist, dtype=np.int64)
+    n = int(hist.sum())
+    if n == 0:
+        return {"n": 0}
+    values = np.flatnonzero(hist)
+    cdf = np.cumsum(hist)
+    def percentile(p: float) -> float:
+        target = (p / 100.0) * (n - 1)
+        idx = int(np.searchsorted(cdf, target + 1, side="left"))
+        return float(min(idx, hist.size - 1))
+    weighted = float(np.dot(np.arange(hist.size, dtype=np.float64), hist) / n)
+    return {
+        "n": n,
+        "min": float(values[0]),
+        "max": float(values[-1]),
+        "mean": weighted,
+        "median": percentile(50),
+        "p1": percentile(1),
+        "p5": percentile(5),
+        "p25": percentile(25),
+        "p75": percentile(75),
+        "p95": percentile(95),
+        "p99": percentile(99),
+        "p99_5": percentile(99.5),
+        "p99_9": percentile(99.9),
+        "zero_frac": float(hist[0] / n),
+        "ceiling_frac": float(hist[-1] / n) if hist.size >= 65536 else 0.0,
+    }
+
+
+def exclusive_dapi_categories(dapi_median: np.ndarray, convincing_thresh: float, weak_thresh: float) -> dict:
+    """Partition objects into mutually exclusive DAPI categories."""
+    dapi_median = np.asarray(dapi_median)
+    convincing = dapi_median >= convincing_thresh
+    weak = dapi_median < weak_thresh
+    return {
+        "n": int(dapi_median.size),
+        "convincing_inclusive": int(convincing.sum()),
+        "weak_inclusive": int(weak.sum()),
+        "overlap_inclusive": int((convincing & weak).sum()),
+        "neither_inclusive": int((~convincing & ~weak).sum()),
+        "exclusive_weak": int((weak & ~convincing).sum()),
+        "exclusive_overlap": int((convincing & weak).sum()),
+        "exclusive_convincing_only": int((convincing & ~weak).sum()),
+        "exclusive_neither": int((~convincing & ~weak).sum()),
+        "convincing_thresh": float(convincing_thresh),
+        "weak_thresh": float(weak_thresh),
+    }
+
+
 def percentile_normalize(image: np.ndarray, p_lo: float = 1.0, p_hi: float = 99.5) -> np.ndarray:
     finite = image[np.isfinite(image)]
     if finite.size == 0:

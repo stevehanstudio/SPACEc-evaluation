@@ -77,6 +77,12 @@ Matching reports the definition and both object-count denominators.
 
 Nuclear-channel comparison before segmentation includes intensity distributions, foreground and background intensity, dynamic range, acquisition saturation at the integer ceiling, display clipping, local contrast, boundary gradient, adjacent-nucleus valley intensity, and global plus local registration.
 
+## Channel QC and overview figures
+
+Whole-slide channel QC uses a downsampled pyramid level for display and streams level-0 pixels for intensity and acquisition-ceiling statistics. Downsampled maxima are not used to infer original saturation. Overview composites assign markers to RGB channels and normalize each channel independently. Overlapping display colors are not single-cell co-expression evidence.
+
+A local figure index lists review order, color assignments, normalization, and interpretation limits.
+
 ## Visual review
 
 Local figures show nuclear channels under identical and independent intensity scales, segmentation outlines, disagreement maps, expansion rings, and downsampled whole-slide overviews. An interactive napari viewer loads the same regions, marker channels, and toggleable label layers.
