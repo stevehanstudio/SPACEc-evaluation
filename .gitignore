@@ -28,6 +28,8 @@ temp/
 # Local path configuration and research inventories
 configs/paths.yaml
 configs/*_local.*
+annotations/
+results/manual_validation/
 configs/spacec_env_*.yml
 configs/spacec_env_*.txt
 inventory/

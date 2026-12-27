@@ -36,9 +36,13 @@ Phase 1 covers:
 - ROI-scale segmentation comparison against an existing production mask
 - Visual review tools, including a napari comparison viewer
 
-Whole-slide segmentation, phenotyping, and spatial analysis are out of scope for this phase.
+Phase 2 adds later-round nuclear comparison, nuclear expansion candidates, coordinate-aware viewing, and manual-validation support.
+
+Whole-slide segmentation, phenotyping, and spatial analysis are out of scope for these phases.
 
 See:
 
 - `docs/arm64_installation.md`
 - `docs/segmentation_methodology.md`
+- `docs/napari_viewer.md`
+- `docs/roadmap.md`

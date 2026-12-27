@@ -77,15 +77,323 @@ def touching_mask_percentage(mask: np.ndarray) -> float:
     return 100.0 * float(touch.sum()) / float(labeled.sum())
 
 
+def object_count(mask: np.ndarray) -> int:
+    labels = np.unique(mask)
+    return int(np.count_nonzero(labels > 0))
+
+
 def border_object_fraction(mask: np.ndarray) -> float:
     labels = np.unique(
         np.concatenate([mask[0, :], mask[-1, :], mask[:, 0], mask[:, -1]])
     )
     labels = labels[labels > 0]
-    n = int(mask.max())
+    n = object_count(mask)
     if n == 0:
         return 0.0
     return float(len(labels)) / float(n)
+
+
+def border_label_set(mask: np.ndarray, margin_px: int = 0) -> set[int]:
+    h, w = mask.shape
+    m = max(int(margin_px), 0)
+    strips = [
+        mask[: m + 1, :].ravel(),
+        mask[h - m - 1 :, :].ravel(),
+        mask[:, : m + 1].ravel(),
+        mask[:, w - m - 1 :].ravel(),
+    ]
+    labels = np.unique(np.concatenate(strips))
+    return {int(v) for v in labels if v > 0}
+
+
+def object_centroids(mask: np.ndarray) -> dict[int, tuple[float, float]]:
+    """Return label -> (y, x) centroid in pixel coordinates."""
+    flat = mask.ravel()
+    if flat.size == 0 or int(flat.max()) == 0:
+        return {}
+    counts = np.bincount(flat)
+    ys, xs = np.indices(mask.shape)
+    sum_y = np.bincount(flat, weights=ys.ravel(), minlength=counts.size)
+    sum_x = np.bincount(flat, weights=xs.ravel(), minlength=counts.size)
+    centers = {}
+    for lab in range(1, counts.size):
+        if counts[lab] > 0:
+            centers[lab] = (float(sum_y[lab] / counts[lab]), float(sum_x[lab] / counts[lab]))
+    return centers
+
+
+def label_means(mask: np.ndarray, image: np.ndarray) -> np.ndarray:
+    flat = mask.ravel()
+    counts = np.bincount(flat)
+    sums = np.bincount(flat, weights=image.ravel().astype(np.float64), minlength=counts.size)
+    means = np.zeros(counts.size, dtype=np.float64)
+    valid = counts > 0
+    means[valid] = sums[valid] / counts[valid]
+    return means
+
+
+def object_areas(mask: np.ndarray) -> dict[int, int]:
+    counts = np.bincount(mask.ravel())
+    return {int(i): int(counts[i]) for i in range(1, counts.size) if counts[i] > 0}
+
+
+def match_objects_one_to_one(
+    ref: np.ndarray, cand: np.ndarray, iou_thresh: float = 0.5
+) -> dict:
+    """Greedy one-to-one matching by descending IoU.
+
+    A pair is eligible when IoU >= iou_thresh. Each object is used at most once.
+    Denominators are the consecutive object counts of each mask.
+    """
+    ref_c, n_ref = relabel_consecutive(ref)
+    cand_c, n_cand = relabel_consecutive(cand)
+    both = (ref_c > 0) & (cand_c > 0)
+    matches: list[dict] = []
+    if both.any() and n_ref and n_cand:
+        keys = ref_c[both].astype(np.int64) * (n_cand + 1) + cand_c[both].astype(np.int64)
+        uniq, inter = np.unique(keys, return_counts=True)
+        ref_ids = (uniq // (n_cand + 1)).astype(np.int32)
+        cand_ids = (uniq % (n_cand + 1)).astype(np.int32)
+        ref_area = np.bincount(ref_c.ravel(), minlength=n_ref + 1)
+        cand_area = np.bincount(cand_c.ravel(), minlength=n_cand + 1)
+        union = ref_area[ref_ids] + cand_area[cand_ids] - inter
+        iou = inter / np.maximum(union, 1)
+        order = np.argsort(-iou)
+        used_ref: set[int] = set()
+        used_cand: set[int] = set()
+        ref_cent = object_centroids(ref_c)
+        cand_cent = object_centroids(cand_c)
+        for idx in order:
+            if iou[idx] < iou_thresh:
+                break
+            r = int(ref_ids[idx])
+            c = int(cand_ids[idx])
+            if r in used_ref or c in used_cand:
+                continue
+            used_ref.add(r)
+            used_cand.add(c)
+            ry, rx = ref_cent[r]
+            cy, cx = cand_cent[c]
+            matches.append(
+                {
+                    "ref_id": r,
+                    "cand_id": c,
+                    "iou": float(iou[idx]),
+                    "intersection": int(inter[idx]),
+                    "ref_area": int(ref_area[r]),
+                    "cand_area": int(cand_area[c]),
+                    "area_diff": int(cand_area[c] - ref_area[r]),
+                    "centroid_dy": float(cy - ry),
+                    "centroid_dx": float(cx - rx),
+                    "centroid_disp_px": float(np.hypot(cy - ry, cx - rx)),
+                }
+            )
+        unmatched_ref = [i for i in range(1, n_ref + 1) if i not in used_ref]
+        unmatched_cand = [i for i in range(1, n_cand + 1) if i not in used_cand]
+    else:
+        unmatched_ref = list(range(1, n_ref + 1))
+        unmatched_cand = list(range(1, n_cand + 1))
+
+    return {
+        "matching": "greedy one-to-one by descending IoU",
+        "iou_threshold": iou_thresh,
+        "n_ref": n_ref,
+        "n_cand": n_cand,
+        "n_matched": len(matches),
+        "denominator_ref": n_ref,
+        "denominator_cand": n_cand,
+        "match_rate_ref": (len(matches) / n_ref) if n_ref else 0.0,
+        "match_rate_cand": (len(matches) / n_cand) if n_cand else 0.0,
+        "unmatched_ref": unmatched_ref,
+        "unmatched_cand": unmatched_cand,
+        "n_unmatched_ref": len(unmatched_ref),
+        "n_unmatched_cand": len(unmatched_cand),
+        "matches": matches,
+        "ref_relabelled": ref_c,
+        "cand_relabelled": cand_c,
+    }
+
+
+def split_merge_counts(ref: np.ndarray, cand: np.ndarray, frac_thresh: float = 0.10) -> dict:
+    overlap, ref_area, cand_area = _label_overlap(ref, cand)
+    n_ref = int(ref_area.size - 1)
+    n_cand = int(cand_area.size - 1)
+    splits = 0
+    merges = 0
+    if n_ref and n_cand:
+        for r in range(1, n_ref + 1):
+            row = overlap[r, 1:]
+            partners = np.flatnonzero(row > 0)
+            if partners.size > 1:
+                frac = row[partners] / max(ref_area[r], 1)
+                if np.count_nonzero(frac >= frac_thresh) > 1:
+                    splits += 1
+        for c in range(1, n_cand + 1):
+            col = overlap[1:, c]
+            partners = np.flatnonzero(col > 0)
+            if partners.size > 1:
+                frac = col[partners] / max(cand_area[c], 1)
+                if np.count_nonzero(frac >= frac_thresh) > 1:
+                    merges += 1
+    return {
+        "potential_splits": splits,
+        "potential_merges": merges,
+        "split_merge_fraction_threshold": frac_thresh,
+        "split_denominator": n_ref,
+        "merge_denominator": n_cand,
+    }
+
+
+def expand_nuclear_mask(mask: np.ndarray, radius_px: float) -> tuple[np.ndarray, dict]:
+    """Distance-limited, non-overlapping expansion that keeps original label IDs.
+
+    Shared territory is assigned by nearest original nuclear pixel. Original
+    nuclear pixels are never overwritten.
+    """
+    from scipy.ndimage import distance_transform_edt
+
+    if radius_px < 0:
+        raise ValueError("radius_px must be >= 0")
+    nuclear = mask.astype(np.uint32, copy=True)
+    if radius_px == 0 or not np.any(nuclear):
+        return nuclear, {
+            "radius_px": float(radius_px),
+            "n_labels": object_count(nuclear),
+            "identity_preserved": True,
+        }
+
+    background = nuclear == 0
+    dist, indices = distance_transform_edt(background, return_indices=True)
+    nearest = nuclear[indices[0], indices[1]]
+    expand = background & (dist <= float(radius_px)) & (nearest > 0)
+    expanded = nuclear.copy()
+    expanded[expand] = nearest[expand]
+
+    # Competition: pixels within radius of more than a nearest-only assignment
+    # are already resolved by EDT. Record how often a label failed to claim
+    # pixels that lie within its own radius because a neighbor was closer.
+    identity_ok = bool(np.array_equal(expanded[nuclear > 0], nuclear[nuclear > 0]))
+    labels_before = set(np.unique(nuclear[nuclear > 0]).tolist())
+    labels_after = set(np.unique(expanded[expanded > 0]).tolist())
+    return expanded, {
+        "radius_px": float(radius_px),
+        "n_labels": object_count(expanded),
+        "identity_preserved": identity_ok and labels_before == labels_after,
+        "n_expanded_pixels": int(expand.sum()),
+        "nearest_label_assignment": True,
+    }
+
+
+def expansion_metrics(
+    nuclear: np.ndarray, expanded: np.ndarray, radius_px: float, pixel_size_um: float
+) -> dict:
+    from scipy.ndimage import distance_transform_edt
+
+    nuc_areas = object_areas(nuclear)
+    exp_areas = object_areas(expanded)
+    labels = sorted(nuc_areas)
+    added = []
+    effective = []
+    limited = 0
+    background = nuclear == 0
+    dist_bg, indices = distance_transform_edt(background, return_indices=True)
+    nearest = nuclear[indices[0], indices[1]]
+    max_lab = int(max(labels) if labels else 0)
+    unrestricted_counts = np.bincount(
+        nearest[background & (dist_bg <= radius_px)].ravel(), minlength=max_lab + 1
+    )
+    ring_mask = (expanded > 0) & background
+    for lab in labels:
+        n_area = nuc_areas[lab]
+        e_area = exp_areas.get(lab, n_area)
+        add = e_area - n_area
+        added.append(add)
+        ring = ring_mask & (expanded == lab)
+        if ring.any():
+            effective.append(float(dist_bg[ring].mean()))
+        else:
+            effective.append(0.0)
+        unrestricted = int(unrestricted_counts[lab]) if lab < unrestricted_counts.size else 0
+        if unrestricted > 0 and add < 0.95 * unrestricted:
+            limited += 1
+        elif unrestricted == 0 and add == 0 and radius_px > 0:
+            limited += 1
+
+    n = len(labels)
+    return {
+        "n_nuclei": n,
+        "median_nuclear_area_px": float(np.median(list(nuc_areas.values()))) if n else 0.0,
+        "median_expanded_area_px": float(np.median([exp_areas.get(l, 0) for l in labels])) if n else 0.0,
+        "median_added_ring_area_px": float(np.median(added)) if added else 0.0,
+        "mean_added_ring_area_px": float(np.mean(added)) if added else 0.0,
+        "median_nuclear_area_um2": float(np.median(list(nuc_areas.values())) * pixel_size_um**2) if n else 0.0,
+        "median_expanded_area_um2": float(
+            np.median([exp_areas.get(l, 0) for l in labels]) * pixel_size_um**2
+        )
+        if n
+        else 0.0,
+        "median_added_ring_area_um2": float(np.median(added) * pixel_size_um**2) if added else 0.0,
+        "mask_coverage_frac": float((expanded > 0).mean()),
+        "nuclear_coverage_frac": float((nuclear > 0).mean()),
+        "touching_mask_pct": touching_mask_percentage(expanded),
+        "median_effective_expansion_px": float(np.median(effective)) if effective else 0.0,
+        "median_effective_expansion_um": float(np.median(effective) * pixel_size_um) if effective else 0.0,
+        "crowding_limited_objects": int(limited),
+        "crowding_limited_frac": (limited / n) if n else 0.0,
+        "radius_px": float(radius_px),
+        "radius_um": float(radius_px * pixel_size_um),
+    }
+
+
+def roi_coordinate_record(
+    roi: str,
+    origin_yx: list[int] | tuple[int, int],
+    size_px: int,
+    slide_hw: tuple[int, int],
+    pixel_size_um: float,
+    pyramid_level: int = 0,
+    downsample_factor: float = 1.0,
+) -> dict:
+    y0, x0 = int(origin_yx[0]), int(origin_yx[1])
+    h, w = int(slide_hw[0]), int(slide_hw[1])
+    y1 = y0 + int(size_px)
+    x1 = x0 + int(size_px)
+    cy = y0 + size_px / 2.0
+    cx = x0 + size_px / 2.0
+    return {
+        "roi": roi,
+        "origin_convention": "level-0 (y, x); Y increases downward, X increases rightward",
+        "end_coordinates": "exclusive",
+        "pyramid_level": pyramid_level,
+        "downsample_factor": downsample_factor,
+        "pixel_size_um": pixel_size_um,
+        "slide_height_px": h,
+        "slide_width_px": w,
+        "y_start": y0,
+        "x_start": x0,
+        "y_end_exclusive": y1,
+        "x_end_exclusive": x1,
+        "center_y": cy,
+        "center_x": cx,
+        "height_px": int(size_px),
+        "width_px": int(size_px),
+        "height_um": float(size_px * pixel_size_um),
+        "width_um": float(size_px * pixel_size_um),
+        "y_start_pct": 100.0 * y0 / h,
+        "x_start_pct": 100.0 * x0 / w,
+        "center_y_pct": 100.0 * cy / h,
+        "center_x_pct": 100.0 * cx / w,
+    }
+
+
+def local_to_slide(
+    y_local: float, x_local: float, origin_yx: list[int] | tuple[int, int]
+) -> tuple[float, float]:
+    return float(origin_yx[0]) + float(y_local), float(origin_yx[1]) + float(x_local)
+
+
+def slide_to_physical(y_slide: float, x_slide: float, pixel_size_um: float) -> tuple[float, float]:
+    return float(y_slide) * pixel_size_um, float(x_slide) * pixel_size_um
 
 
 def summarize_mask(mask: np.ndarray, pixel_size_um: float) -> dict:
