@@ -19,6 +19,7 @@ masks:
 
 tables:
   protein_matrix: /path/to/project/output/protein_matrix.h5ad
+  imaging_order: /path/to/project/qc/imaging_order.csv
 
 validation_rois:
   metadata: /path/to/project/output/validation_rois/rois.json

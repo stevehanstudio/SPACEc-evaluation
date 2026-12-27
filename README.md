@@ -38,6 +38,10 @@ Phase 1 covers:
 
 Phase 2 adds later-round nuclear comparison, nuclear expansion candidates, coordinate-aware viewing, and manual-validation support.
 
+Phase 2B adds whole-slide channel QC, overview composites, and figure-review tools.
+
+Phase 2C adds acquisition-metadata checks, reusable multiscale panels, and exploratory imaging-QC investigations.
+
 Whole-slide segmentation, phenotyping, and spatial analysis are out of scope for these phases.
 
 See:
@@ -45,4 +49,7 @@ See:
 - `docs/arm64_installation.md`
 - `docs/segmentation_methodology.md`
 - `docs/napari_viewer.md`
+- `docs/multiscale_visualization.md`
+- `docs/imaging_quality_control.md`
+- `docs/grid_artifact_detection.md`
 - `docs/roadmap.md`
